@@ -126,10 +126,14 @@ class CompilationDisksPlayer(tk.Tk):
             self.tk.call("tk", "appname", APP_NAME)
         self.title(f"{APP_NAME} v{APP_VERSION} - © DimFil 2026")
         self.resizable(True, True)
-        if sys.platform == "win32":
-            icon_path = Path(getattr(sys, "_MEIPASS", self.app_directory)) / "atari.ico"
-            if icon_path.is_file():
-                self.iconbitmap(str(icon_path))
+        try:
+            from PIL import Image, ImageTk
+            icon_path = Path(getattr(sys, "_MEIPASS", self.app_directory)) / "images" / "icon.png"
+            with Image.open(icon_path) as image:
+                self.window_icon = ImageTk.PhotoImage(image.resize((256, 256), Image.LANCZOS))
+            self.iconphoto(True, self.window_icon)
+        except (OSError, tk.TclError, ImportError):
+            pass  # a missing icon is not worth stopping for
         self._maximise()
         self.protocol("WM_DELETE_WINDOW", self._close)
 
@@ -208,6 +212,8 @@ class CompilationDisksPlayer(tk.Tk):
         help_menu.add_command(label="How to Use...", command=self._open_help)
         help_menu.add_command(label="About...", command=self._open_about)
         menu_bar.add_cascade(label="Help", menu=help_menu)
+        # macOS: the app-menu "About" item calls this command instead of the bare system panel
+        self.createcommand("tkAboutDialog", self._open_about)
 
         self.configure(menu=menu_bar)
         self.bind_all("<Control-f>", lambda _event: self._clear_and_focus_search())
