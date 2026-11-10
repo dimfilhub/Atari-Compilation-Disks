@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 APP_NAME = "Atari ST Compilation Disks Player"
-APP_VERSION = "1.3.3"
+APP_VERSION = "1.4.0"
 FOLDER_NAMES = ("floppies", "hatari", "screenshots", "tos")
 # Hatari key names (SDL) for the keyboard-emulated joystick.
 JOYSTICK_ACTIONS = (("kUp", "Up"), ("kDown", "Down"), ("kLeft", "Left"), ("kRight", "Right"), ("kFire", "Fire"))
@@ -50,6 +50,33 @@ class SettingsStore:
             action: self.config.get("keys", action, fallback=default) or default
             for action, default in DEFAULT_JOYSTICK_KEYS.items()
         }
+
+    def get_update_setting(self, key, default=None):
+        """A saved update-check value (check_updates, last_update_check, skipped_version) or `default`."""
+        if not self.config.sections():
+            self.config.read(self.path, encoding="utf-8")
+        value = self.config.get("updates", key, fallback=None)
+        if value is None:
+            return default
+        if key == "check_updates":
+            return value.strip().lower() not in ("false", "0", "no", "off")
+        if key == "last_update_check":
+            try:
+                return float(value)
+            except ValueError:
+                return default
+        return value
+
+    def put_update_setting(self, key, value):
+        """Remember an update-check value and write the settings file."""
+        if not self.config.sections():
+            self.config.read(self.path, encoding="utf-8")
+        if not self.config.has_section("updates"):
+            self.config.add_section("updates")
+        self.config.set("updates", key, str(value))
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("w", encoding="utf-8") as settings:
+            self.config.write(settings)
 
     def save_keys(self, keys):
         """Stage `keys` for saving; only keys that differ from the defaults are stored.

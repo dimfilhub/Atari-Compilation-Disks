@@ -9,6 +9,7 @@ from tkinter import font as tkfont
 
 from disk_library import DiskLibrary
 from emulator_launcher import EmulatorLauncher
+from update_check import UpdateChecker
 from supergau_iso import CATALOGUE_NAME, import_iso, scan_iso
 from hatari_defaults import DEFAULT_HATARI_CONFIG
 from settings_store import (
@@ -97,7 +98,10 @@ class CompilationDisksPlayer(tk.Tk):
 
         self._configure_window()
         self._build_interface()
+        self.updater = UpdateChecker(self, APP_NAME, APP_VERSION, self.settings.get_update_setting,
+                                     self.settings.put_update_setting, background=BACKGROUND_COLOR)
         self._build_menu()
+        self.updater.check_at_startup()
         self._populate_tree()
         self._show_screenshot()
 
@@ -211,6 +215,7 @@ class CompilationDisksPlayer(tk.Tk):
         help_menu = tk.Menu(menu_bar, name="help", tearoff=False)
         help_menu.add_command(label="How to Use...", command=self._open_help)
         help_menu.add_command(label="About...", command=self._open_about)
+        self.updater.add_menu_items(help_menu)
         menu_bar.add_cascade(label="Help", menu=help_menu)
         # macOS: the app-menu "About" item calls this command instead of the bare system panel
         self.createcommand("tkAboutDialog", self._open_about)
