@@ -42,6 +42,8 @@ def apply(root, app_fonts):
         style.map(name, background=[("active", CASE)], foreground=[("disabled", MUTED)])
     style.configure("TButton", background=KEY, bordercolor=INK, padding=(8, 2))
     style.map("TButton", background=[("active", PAPER)], bordercolor=[("focus", GREEN)])
+    style.configure("TMenubutton", background=KEY, bordercolor=INK, padding=(8, 2), arrowcolor=INK)
+    style.map("TMenubutton", background=[("active", PAPER)], bordercolor=[("focus", GREEN)])
     style.configure("Start.TButton", background=RED, foreground=PAPER, font=strong, padding=(10, 9))
     style.map(
         "Start.TButton",

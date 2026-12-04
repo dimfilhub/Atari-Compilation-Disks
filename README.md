@@ -39,8 +39,8 @@ The app does not ship the disk images. You supply your own collection, and the a
 - **Browse**: select a team, then a disk.
 - **Search**: type a game, disk or team name in the search box. Press Enter or the Down arrow to move to the first result, and Esc to clear the search. Selecting a team also leaves the search.
 - **Launching a disk**: select it and click **Start disk**, double-click it or press Enter. Hatari must be installed (see *Requirements*) and the floppy image must be in your collection.
-- **Shortcuts**: Ctrl+F (Cmd+F on macOS) goes to the search box and Ctrl+S (Cmd+S) starts the selected disk.
-- **Controls**: the button beside the search box shows the current controller and keys; click it to change them.
+- **Shortcuts**: Ctrl+F (Cmd+F on macOS) goes to the search box Ctrl+S (Cmd+S) starts the selected disk and Ctrl+Q (Cmd+Q) quits.
+- **Controls**: the menu beside the search box shows the current controller and keys, and switches between keyboard and joystick. Change the keys in **Settings**.
 - **Multiple disks**: some games use two or more disks, noted as (A), (B) and so on. Most of them do not support a second drive, so swap the floppy image yourself from the emulator's GUI (F12).
 
 ### Emulator keys

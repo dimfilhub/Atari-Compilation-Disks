@@ -196,7 +196,11 @@ class CompilationDisksPlayer(tk.Tk):
         bar = ttk.Frame(self, padding=8)
         bar.pack(side="top", fill="x")
         ttk.Button(bar, text="Settings", command=self._open_settings).pack(side="right", fill="y")
-        self.controls_button = ttk.Button(bar, command=self._open_settings)
+        # Shows the current controls and switches between keyboard and joystick; the keys are set in Settings.
+        self.controls_button = ttk.Menubutton(bar)
+        controls_menu = tk.Menu(self.controls_button, tearoff=False)
+        self._add_controller_choices(controls_menu)
+        self.controls_button.configure(menu=controls_menu)
         self.controls_button.pack(side="right", fill="y", padx=8)
         self.search_entry = ttk.Entry(bar, textvariable=self.search_text, font=self.fonts["body"], style="Search.TEntry")
         self.search_entry.pack(side="left", fill="x", expand=True)
@@ -304,15 +308,12 @@ class CompilationDisksPlayer(tk.Tk):
         )
         if sys.platform != "darwin":  # macOS has Quit in the application menu
             game_menu.add_separator()
-            game_menu.add_command(label="Quit", command=self._close)
+            game_menu.add_command(label="Quit", command=self._close, accelerator="Ctrl+Q")
         menu_bar.add_cascade(label="Game", menu=game_menu)
 
         options_menu = tk.Menu(menu_bar, tearoff=False)
         controller_menu = tk.Menu(options_menu, tearoff=False)
-        for label, value in (("Keyboard", "keyboard"), ("Joystick", "joystick")):
-            controller_menu.add_radiobutton(
-                label=label, variable=self.controller_choice, value=value,
-            )
+        self._add_controller_choices(controller_menu)
         options_menu.add_cascade(label="Controller", menu=controller_menu)
 
         options_menu.add_separator()
@@ -333,6 +334,13 @@ class CompilationDisksPlayer(tk.Tk):
         self.configure(menu=menu_bar)
         self.bind_all(f"<{SHORTCUT_MODIFIER}-f>", lambda _event: self._shortcut(self._clear_and_focus_search))
         self.bind_all(f"<{SHORTCUT_MODIFIER}-s>", lambda _event: self._shortcut(self._play_selected_disk))
+        if sys.platform != "darwin":  # macOS handles Cmd+Q itself, through tk::mac::Quit
+            self.bind_all("<Control-q>", lambda _event: self._shortcut(self._close))
+
+    def _add_controller_choices(self, menu):
+        """Add the Keyboard and Joystick choices to `menu`."""
+        for label, value in (("Keyboard", "keyboard"), ("Joystick", "joystick")):
+            menu.add_radiobutton(label=label, variable=self.controller_choice, value=value)
 
     def _shortcut(self, action):
         """Run a main-window shortcut, unless a modal dialog is open."""

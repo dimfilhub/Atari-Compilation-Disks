@@ -37,6 +37,7 @@ HELP_TEXT = (
     "Then pick a team and a disk, and start it with Hatari.\n\n"
     f"{SHORTCUT_NAME}+F  Search for a game, disk or team\n"
     f"{SHORTCUT_NAME}+S  Start the selected disk\n"
+    f"{SHORTCUT_NAME}+Q  Quit\n"
     "Esc     Clear the search\n\n"
     "Options > Controller  Choose keyboard or joystick control\n"
     "Options > Import SuperGAU Collection from ISO  Add the SuperGAU games and demos\n"
