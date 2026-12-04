@@ -1,15 +1,15 @@
 # Atari ST Compilation Disks Player
 
-Atari ST Compilation Disks Player is a desktop browser and player for the classic **Atari ST compilation disks** released by the great cracking and compilation teams of the scene: 285 teams and over 4,500 disks. It lists your collection of floppy images grouped by team, searches both your collection and the full catalogue of supported releases (`CompDisks.json`), and launches any disk in the [Hatari](https://hatari.tuxfamily.org/) emulator with one click.
+Atari ST Compilation Disks Player is a desktop browser and player for the classic **Atari ST compilation disks** released by the great cracking and compilation teams of the scene: 285 teams and over 4,500 disks. It lists your collection of floppy images team by team, searches both your collection and the full catalogue of supported releases (`CompDisks.json`), and launches any disk in the [Hatari](https://hatari.tuxfamily.org/) emulator with one click.
 
 The app does not ship the disk images. You supply your own collection, and the app finds it in the `data/floppies` folder.
 
 ## What the app does
 
-- **Browse by team**: the library is grouped by team: Automation, Pompey Pirates, Flame of Finland, Medway Boys, Superior, D-Bug and 279 other teams (Evil Force, The Replicants and many more). Only teams for which you have a folder and disks are listed. Each disk shows its number and the games it contains.
-- **Screenshot**: selecting a disk shows its menu screenshot above the buttons. The images are looked up by the `Screenshot` key of the disk in `CompDisks.json`, in `data/menu_screenshots` (not shipped; copy the screenshots there). Without a matching file the preview stays empty.
-- **Search**: type in the *Search in library for* field to search your collection and, below it, the full catalogue of all supported teams. Disks you own are shown in blue.
-- **Start Disk**: extracts the disk image if needed and starts Hatari as an Atari ST 1040 (1 MB of RAM) with Hatari's built-in EmuTOS (or your own TOS image, if selected in Settings). It runs fullscreen on a TV monitor, with the disk loaded in drive A.
+- **Browse by team**: the window has three panes: teams, the selected team's disks, and the selected disk. The teams are Automation, Pompey Pirates, Flame of Finland, Medway Boys, Superior, D-Bug and 279 others (Evil Force, The Replicants and many more). Only teams for which you have a folder and disks are listed.
+- **Disk details**: the right pane shows the disk's menu screenshot, its name, its games one per line and the **Start disk** button. The images are looked up by the `Screenshot` key of the disk in `CompDisks.json`, in `data/menu_screenshots` (not shipped; copy the screenshots there). Without a matching file a splash screen is shown. The screenshot is doubled in size on large windows.
+- **Search**: type in the box at the top to search game titles, disk names and team names. Matches replace the disk list, in two groups: *In your collection* and *Not in your collection* (the rest of the catalogue, shown in grey).
+- **Start disk**: extracts the disk image if needed and starts Hatari as an Atari ST 1040 (1 MB of RAM) with Hatari's built-in EmuTOS (or your own TOS image, if selected in Settings). It runs fullscreen on a TV monitor, with the disk loaded in drive A.
 - **Settings**: choose the controller (keyboard or joystick), the joystick keys, and the floppies, Hatari and TOS locations.
 
 ## Screenshots
@@ -36,10 +36,11 @@ The app does not ship the disk images. You supply your own collection, and the a
 
 ## Using the app
 
-- **Browse**: expand a team in the tree to see its disks. Disks you own are shown in blue in the search results.
-- **Search**: type in the *Search in library for* field. Results appear in two groups: *Found in your collection* and *Search results in following Compilation* (the full catalogue, without the disks you already own). Clear the field to hide the results again.
-- **Launching a disk**: select it and click **Start Disk** (or press Ctrl+S), or double-click it. Hatari must be installed (see *Requirements*) and the floppy image must be in your collection.
-- **Other buttons**: **Search for Disk** (Ctrl+F) jumps to the search field, **Settings** opens the settings window, and **Quit** closes the app.
+- **Browse**: select a team, then a disk.
+- **Search**: type a game, disk or team name in the search box. Press Enter or the Down arrow to move to the first result, and Esc to clear the search. Selecting a team also leaves the search.
+- **Launching a disk**: select it and click **Start disk**, double-click it or press Enter. Hatari must be installed (see *Requirements*) and the floppy image must be in your collection.
+- **Shortcuts**: Ctrl+F (Cmd+F on macOS) goes to the search box and Ctrl+S (Cmd+S) starts the selected disk.
+- **Controls**: the button beside the search box shows the current controller and keys; click it to change them.
 - **Multiple disks**: some games use two or more disks, noted as (A), (B) and so on. Most of them do not support a second drive, so swap the floppy image yourself from the emulator's GUI (F12).
 
 ### Emulator keys
@@ -101,7 +102,7 @@ If you have no disks yet, a good place to start is <https://archive.org/details/
 - <https://www.exxosforum.co.uk/atari/games/index.htm>
 - <http://www.homecomputerworld.com/automationsite1.html>
 
-When the app starts, it fills the tree according to the floppy images it finds, grouped by team.
+When the app starts, it lists the teams and disks for the floppy images it finds.
 
 ## Settings
 
@@ -117,7 +118,7 @@ Open **Settings** from the main window (or **Options > Settings...**). Everythin
 
 ## Importing the SuperGAU collection
 
-Use **Options > Import SuperGAU Collection from ISO...**, then browse for the *SuperGAU ARCHIVE-CD* ISO image. The app checks that it is the right ISO and shows how many games and demos it holds (this needs `pycdlib`, installed from `requirements.txt`). Choose games, demos or both and click **Import**: a progress bar shows the copy into your floppies folder (identical existing files are skipped), and the catalogue is saved as `data/SuperGAU.json`, which is merged with `CompDisks.json` at start-up. When the import completes, the window closes and the *SuperGAU Games* and *SuperGAU Demos* teams appear in the tree. `CompDisks.json` itself is not modified.
+Use **Options > Import SuperGAU Collection from ISO...**, then browse for the *SuperGAU ARCHIVE-CD* ISO image. The app checks that it is the right ISO and shows how many games and demos it holds (this needs `pycdlib`, installed from `requirements.txt`). Choose games, demos or both and click **Import**: a progress bar shows the copy into your floppies folder (identical existing files are skipped), and the catalogue is saved as `data/SuperGAU.json`, which is merged with `CompDisks.json` at start-up. When the import completes, the window closes and the *SuperGAU Games* and *SuperGAU Demos* teams appear in the team list. `CompDisks.json` itself is not modified.
 
 ## Building a standalone app
 

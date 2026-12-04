@@ -132,16 +132,18 @@ class DiskLibrary:
             return set()
 
     def search(self, query):
-        """Search game lists case-insensitively for `query`.
+        """Search game lists, disk names and team names case-insensitively for `query`.
 
         Returns `(collection, all_results)` as lists of `(disk name, games)`; the first holds only disks you own.
+        A disk whose name is exactly the query is listed first.
         """
         term = query.casefold()
         all_results = [
             (disk_name, details["Games"])
             for disk_name, details in self.catalogue.items()
-            if term in details["Games"].casefold()
+            if any(term in text.casefold() for text in (details["Games"], disk_name, details["Team"]))
         ]
+        all_results.sort(key=lambda result: result[0].casefold() != term)  # stable: the rest keep their order
         collection_results = [
             (disk_name, games)
             for disk_name, games in all_results
