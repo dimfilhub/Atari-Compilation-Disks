@@ -40,14 +40,30 @@ def disk_label(disk_name, team):
     return short
 
 
+def shorten(name, width, measure):
+    """Fit `name` into `width` pixels by cutting before " Disk ", so the disk number stays visible."""
+    if measure(name) <= width:
+        return name
+    head, separator, number = name.rpartition(" Disk ")
+    if not separator:
+        head, number = name, ""
+    tail = "…" + separator + number
+    while head and measure(head.rstrip() + tail) > width:
+        head = head[:-1]
+    return head.rstrip() + tail
+
+
 def game_titles(games):
     """Split a catalogue game list into titles, softening the ones written in capitals."""
     titles = [title.strip() for title in games.split(",") if title.strip()]
     # `pretty` keeps small words lower case, so a title's last word ("Super Hang On") is capitalised again.
-    return [
-        re.sub(r"\S+$", lambda word: word[0][0].upper() + word[0][1:], pretty(title)) if title.isupper() else title
-        for title in titles
-    ]
+    return [soften(title) if title.isupper() else title for title in titles]
+
+
+def soften(title):
+    """Title-case a title written in capitals, keeping joined roman numerals ("I+II") upper case."""
+    text = re.sub(r"\S+$", lambda word: word[0][0].upper() + word[0][1:], pretty(title))
+    return re.sub(r"(?<=\+)(ii|iii|iv)\b", lambda numeral: numeral[0].upper(), text, flags=re.I)
 
 
 def joystick_summary(controller, keys):
@@ -404,11 +420,14 @@ class CompilationDisksPlayer(tk.Tk):
         self.empty_label.configure(text=message)
         self.empty_label.place(relx=0.5, rely=0.4, anchor="center")
 
-    def _set_label_width(self, labels):
-        """Make the disk column as wide as its longest label."""
+    def _set_label_width(self, labels, limit=None):
+        """Make the disk column as wide as its longest label, up to `limit` pixels; return the width."""
         body, strong = self.fonts["body"], self.fonts["strong"]
-        widest = max([strong.measure("Disk"), *(body.measure(label) for label in labels)])
-        self.disk_tree.column("#0", width=widest + 44, minwidth=60, stretch=False)
+        width = max([strong.measure("Disk"), *(body.measure(label) for label in labels)]) + 44
+        if limit:
+            width = min(width, limit)
+        self.disk_tree.column("#0", width=width, minwidth=60, stretch=False)
+        return width
 
     def _show_team(self, folder):
         """List the owned disks of one team."""
@@ -579,14 +598,23 @@ class CompilationDisksPlayer(tk.Tk):
             (OWNED_GROUP, "In your collection", collection, ()),
             (OTHER_GROUP, "Not in your collection", others, ("missing",)),
         )
-        self._set_label_width([name for name, _games in catalogue] + ["Not in your collection (0000)"])
+        # Long disk names must not squeeze out the games, but the group headings have to fit.
+        self.update_idletasks()
+        headings = self.fonts["strong"].measure("Not in your collection (0000)") + 24
+        limit = max(headings, self.disk_tree.winfo_width() * 2 // 5)
+        names = [name for name, _games in catalogue]
+        width = self._set_label_width(names + ["Not in your collection (0000)"], limit)
+        term = query.casefold()
         for group, title, results, tags in groups:
             if not results:
                 continue
             self.disk_tree.insert("", "end", iid=group, text=f"{title} ({len(results)})", open=True, tags=("group",))
             for disk_name, games in results:
+                # The games that matched come first, so they are visible without opening the disk.
+                titles = sorted(game_titles(games), key=lambda title: term not in title.casefold())
                 self.disk_tree.insert(
-                    group, "end", iid=disk_name, text=disk_name, values=(", ".join(game_titles(games)),), tags=tags,
+                    group, "end", iid=disk_name, text=shorten(disk_name, width - 44, self.fonts["body"].measure),
+                    values=(", ".join(titles),), tags=tags,
                 )
         if not catalogue:
             self._show_empty(f'Nothing matches "{query}".\n\nTry part of a game, disk or team name.')

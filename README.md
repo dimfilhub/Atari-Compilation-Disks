@@ -8,7 +8,7 @@ The app does not ship the disk images. You supply your own collection, and the a
 
 - **Browse by team**: the window has three panes: teams, the selected team's disks, and the selected disk. The teams are Automation, Pompey Pirates, Flame of Finland, Medway Boys, Superior, D-Bug and 279 others (Evil Force, The Replicants and many more). Only teams for which you have a folder and disks are listed.
 - **Disk details**: the right pane shows the disk's menu screenshot, its name, its games one per line and the **Start disk** button. The images are looked up by the `Screenshot` key of the disk in `CompDisks.json`, in `data/menu_screenshots` (not shipped; copy the screenshots there). Without a matching file a splash screen is shown. The screenshot is doubled in size on large windows.
-- **Search**: type in the box at the top to search game titles, disk names and team names. Matches replace the disk list, in two groups: *In your collection* and *Not in your collection* (the rest of the catalogue, shown in grey).
+- **Search**: type in the box at the top to search game titles, disk names and team names. Matches replace the disk list, in two groups: *In your collection* and *Not in your collection* (the rest of the catalogue, shown in grey). The games that matched are listed first.
 - **Start disk**: extracts the disk image if needed and starts Hatari as an Atari ST 1040 (1 MB of RAM) with Hatari's built-in EmuTOS (or your own TOS image, if selected in Settings). It runs fullscreen on a TV monitor, with the disk loaded in drive A.
 - **Settings**: choose the controller (keyboard or joystick), the joystick keys, and the floppies, Hatari and TOS locations.
 
@@ -18,11 +18,11 @@ The app does not ship the disk images. You supply your own collection, and the a
 
 ![Main window at start-up](images/screenshots/screenshot-1.jpg)
 
-**A team expanded, listing its disks and games**
+**A disk selected, with its menu screen and games**
 
-![Automation team expanded](images/screenshots/screenshot-2.jpg)
+![Pompey Pirates Disk 2 selected](images/screenshots/screenshot-2.jpg)
 
-**Searching the library**
+**Searching for a game**
 
 ![Search results for a game](images/screenshots/screenshot-3.jpg)
 
