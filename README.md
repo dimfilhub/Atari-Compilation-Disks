@@ -27,6 +27,10 @@ The app does not ship the disk images. You supply your own collection, and the a
 
 ![Search results for a game](images/screenshots/screenshot-3.jpg)
 
+**Importing disks from a folder**
+
+![Import window listing what it found](images/screenshots/screenshot-6.jpg)
+
 **Settings**
 
 ![Settings window](images/screenshots/screenshot-4.jpg)

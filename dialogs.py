@@ -307,7 +307,8 @@ def import_disks_folder(app):
     assign_frame.pack(fill="x", padx=10, pady=(0, 10))
     search_var = tk.StringVar(window)
     ttk.Entry(assign_frame, textvariable=search_var).grid(row=0, column=0, sticky="ew")
-    match_list = tk.Listbox(assign_frame, height=4, exportselection=False)
+    match_list = tk.Listbox(assign_frame, height=4, exportselection=False,
+                            background=theme.PAPER, foreground=theme.INK)
     match_list.grid(row=1, column=0, sticky="ew", pady=(4, 0))
     assign_button = ttk.Button(assign_frame, text="Assign")
     assign_button.grid(row=1, column=1, sticky="s", padx=(5, 0))
@@ -437,7 +438,8 @@ def import_disks_folder(app):
                        f"collection, {result.count('unknown')} not recognised")
             for status, label in (("duplicate", "duplicates"), ("unreadable", "unreadable")):
                 if status in result:
-                    summary += f", {result.count(status)} {label}"
+                    count = result.count(status)
+                    summary += f", {count} {label[:-1] if status == 'duplicate' and count == 1 else label}"
             status_label.configure(text=summary + ". Nothing is copied yet.")
 
         run_in_thread(lambda progress: scan_folder(library, source, hashes, progress), "Checking", done)
