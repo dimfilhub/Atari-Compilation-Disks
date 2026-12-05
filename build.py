@@ -45,6 +45,7 @@ args = [
     "--windowed",
     "--noconfirm",
     "--add-data", f"CompDisks.json{separator}.",
+    "--add-data", f"disk_hashes.json{separator}.",
     "--add-data", f"no_screenshot.png{separator}.",
     "--add-data", f"images/icon.png{separator}images",
 ]

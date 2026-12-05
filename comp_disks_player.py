@@ -10,6 +10,7 @@ import dialogs
 import theme
 from disk_library import DiskLibrary
 from emulator_launcher import EmulatorLauncher
+from folder_import import HASHES_NAME
 from update_check import UpdateChecker
 from supergau_iso import CATALOGUE_NAME, pretty
 from hatari_defaults import DEFAULT_HATARI_CONFIG
@@ -104,6 +105,7 @@ class CompilationDisksPlayer(tk.Tk):
         resource_directory = Path(getattr(sys, "_MEIPASS", self.app_directory))
         self.catalogue_path = resource_directory / "CompDisks.json"
         self.logo_path = resource_directory / "no_screenshot.png"
+        self.hashes_path = resource_directory / HASHES_NAME
         self.supergau_catalogue_path = self.default_data_directory / CATALOGUE_NAME
         self.settings = SettingsStore(settings_file_path())
         self.controller_choice = tk.StringVar(self)
@@ -317,6 +319,9 @@ class CompilationDisksPlayer(tk.Tk):
         options_menu.add_cascade(label="Controller", menu=controller_menu)
 
         options_menu.add_separator()
+        options_menu.add_command(
+            label="Import Disks from Folder...", command=lambda: dialogs.import_disks_folder(self),
+        )
         options_menu.add_command(
             label="Import SuperGAU Collection from ISO...", command=lambda: dialogs.import_supergau_iso(self),
         )

@@ -7,6 +7,8 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import theme
+from disk_library import DiskLibrary
+from folder_import import import_rows, load_hashes, save_unknown, scan_folder, statuses
 from settings_store import APP_NAME, APP_VERSION, DEFAULT_JOYSTICK_KEYS, JOYSTICK_ACTIONS
 from supergau_iso import import_iso, scan_iso
 
@@ -40,6 +42,7 @@ HELP_TEXT = (
     f"{SHORTCUT_NAME}+Q  Quit\n"
     "Esc     Clear the search\n\n"
     "Options > Controller  Choose keyboard or joystick control\n"
+    "Options > Import Disks from Folder  Check and add disks you found\n"
     "Options > Import SuperGAU Collection from ISO  Add the SuperGAU games and demos\n"
     "Options > Settings  Set the TOS image, disk folders and joystick keys"
 )
@@ -249,6 +252,265 @@ def import_supergau_iso(app):
     demos_var.trace_add("write", update_import_button)
     iso_entry.bind("<Return>", start_check)
     window.protocol("WM_DELETE_WINDOW", window.destroy)
+
+
+def import_disks_folder(app):
+    """Open the modal folder import window.
+
+    Choosing a folder only checks it and lists what each file is; Assign corrects a row and Import
+    copies the new disks. The main window is refreshed on close if anything was copied.
+    """
+    title = "Import Disks from Folder"
+    window = tk.Toplevel(app)
+    window.title(title)
+    window.configure(background=theme.CASE)
+    window.transient(app)
+    window.resizable(False, False)
+    window.grab_set()
+
+    def new_library():
+        return DiskLibrary(app.folders["floppies"], app.catalogue_path, [app.supergau_catalogue_path])
+
+    state = {"library": new_library(), "busy": False, "copied": 0, "rows": [], "matches": [], "scan_id": 0}
+
+    source_frame = ttk.LabelFrame(window, text="Folder with your disks (.MSA, .ST or .ZIP)", padding=10)
+    source_frame.pack(fill="x", padx=10, pady=10)
+    source_var = tk.StringVar(window)
+    source_entry = ttk.Entry(source_frame, textvariable=source_var, width=70)
+    source_entry.grid(row=0, column=0, sticky="ew", padx=(0, 5))
+    browse_button = ttk.Button(source_frame, text="Browse...")
+    browse_button.grid(row=0, column=1)
+    ttk.Label(source_frame, text=f"Copied into: {app.folders['floppies']} (your files are not changed)").grid(
+        row=1, column=0, columnspan=2, sticky="w", pady=(6, 0),
+    )
+    progress_bar = ttk.Progressbar(source_frame, maximum=1)
+    progress_bar.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+    status_label = ttk.Label(source_frame, wraplength=640, justify="left")
+    status_label.grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
+    source_frame.columnconfigure(0, weight=1)
+
+    files_frame = ttk.LabelFrame(window, text="Files found", padding=10)
+    files_frame.pack(fill="x", padx=10, pady=(0, 10))
+    table = ttk.Treeview(files_frame, columns=("file", "disk", "status"), show="headings",
+                         height=8, selectmode="browse")
+    for column, heading, width in (("file", "File", 220), ("disk", "Disk", 260), ("status", "Status", 160)):
+        table.heading(column, text=heading, anchor="w")
+        table.column(column, width=width)
+    table.grid(row=0, column=0, sticky="nsew")
+    scrollbar = ttk.Scrollbar(files_frame, orient="vertical", command=table.yview)
+    scrollbar.grid(row=0, column=1, sticky="ns")
+    table.configure(yscrollcommand=scrollbar.set)
+    files_frame.columnconfigure(0, weight=1)
+
+    assign_frame = ttk.LabelFrame(window, text="Not recognised or wrong? Select the file, then search for its disk",
+                                  padding=10)
+    assign_frame.pack(fill="x", padx=10, pady=(0, 10))
+    search_var = tk.StringVar(window)
+    ttk.Entry(assign_frame, textvariable=search_var).grid(row=0, column=0, sticky="ew")
+    match_list = tk.Listbox(assign_frame, height=4, exportselection=False)
+    match_list.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+    assign_button = ttk.Button(assign_frame, text="Assign")
+    assign_button.grid(row=1, column=1, sticky="s", padx=(5, 0))
+    assign_frame.columnconfigure(0, weight=1)
+
+    buttons = ttk.Frame(window)
+    buttons.pack(fill="x", padx=10, pady=(0, 10))
+    save_button = ttk.Button(buttons, text="Save list...")
+    save_button.pack(side="left")
+    import_button = ttk.Button(buttons, text="Import")
+    import_button.pack(side="right")
+
+    def close():
+        if state["busy"]:
+            return
+        state["scan_id"] += 1  # abandon a running check
+        window.destroy()
+        if state["copied"]:
+            app._use_folders(app.folders)
+            app._reload_disks()
+
+    close_button = ttk.Button(buttons, text="Close", command=close)
+    close_button.pack(side="right", padx=(0, 5))
+    window.protocol("WM_DELETE_WINDOW", close)
+
+    def unrecognised():
+        return [row for row in state["rows"] if row["how"] == "error" or row["disk"] is None]
+
+    def selected_row():
+        selected = table.selection()
+        return state["rows"][int(selected[0])] if selected else None
+
+    def update_buttons(new_count=None):
+        if new_count is None:
+            new_count = statuses(state["library"], state["rows"]).count("new")
+        row = selected_row()
+        assignable = row and row["how"] != "error" and not row["imported"] and match_list.curselection()
+        enabled = not state["busy"]
+        assign_button.configure(state="normal" if enabled and assignable else "disabled")
+        save_button.configure(state="normal" if enabled and unrecognised() else "disabled")
+        import_button.configure(
+            text=f"Import {new_count} {'disk' if new_count == 1 else 'disks'}",
+            state="normal" if enabled and new_count else "disabled",
+        )
+
+    def show_rows():
+        """Fill the table and return the status of each row."""
+        selected = table.selection()
+        table.delete(*table.get_children())
+        result = statuses(state["library"], state["rows"])
+        for index, (row, status) in enumerate(zip(state["rows"], result)):
+            text = {
+                "new": "New (by you)" if row["how"] == "you" else f"New ({row['how']})",
+                "owned": "Already owned", "duplicate": "Duplicate", "imported": "Imported",
+                "unknown": "Not recognised", "unreadable": "Unreadable",
+            }[status]
+            name = f"{row['path'].name}: {row['member']}" if row["member"] else row["path"].name
+            table.insert("", "end", iid=str(index), values=(name, row["disk"] or "-", text))
+        if selected and table.exists(selected[0]):
+            table.selection_set(selected[0])
+            table.see(selected[0])
+        update_buttons(result.count("new"))
+        return result
+
+    def run_in_thread(job, verb, done):
+        """Run `job(progress)` in a thread, driving the progress bar, then call `done(result)`.
+
+        A newer job or closing the window discards the result.
+        """
+        state["scan_id"] += 1
+        job_id = state["scan_id"]
+        progress = {"done": 0, "total": 1}
+        result = {}
+
+        def work():
+            try:
+                result["value"] = job(lambda number, total: progress.update(done=number, total=total))
+            except (OSError, ValueError) as error:
+                result["error"] = error
+
+        worker = threading.Thread(target=work, daemon=True)
+        worker.start()
+
+        def poll():
+            if not window.winfo_exists() or job_id != state["scan_id"]:
+                return
+            progress_bar.configure(maximum=progress["total"], value=progress["done"])
+            status_label.configure(text=f"{verb}... {progress['done']} / {progress['total']}")
+            if worker.is_alive():
+                window.after(100, poll)
+            elif "value" in result:
+                done(result["value"])
+            else:
+                state["busy"] = False
+                status_label.configure(text=f"{verb} failed: {result.get('error', 'unexpected error')}")
+                for widget in (source_entry, browse_button, close_button):
+                    widget.configure(state="normal")
+                update_buttons()
+
+        poll()
+
+    def reset(*_args):
+        """Forget the checked files: the folder text changed."""
+        state["scan_id"] += 1
+        state["rows"] = []
+        progress_bar.configure(value=0)
+        status_label.configure(text="Browse for a folder, or type one and press Return. Nothing is copied yet.")
+        show_rows()
+
+    def check(_event=None):
+        """List what is in the folder, without copying anything."""
+        reset()
+        text = source_var.get().strip()
+        source = Path(text).expanduser()
+        if not text or not source.is_dir():
+            status_label.configure(text="Choose an existing folder.")
+            return
+        state["library"] = library = new_library()
+        hashes = load_hashes(app.hashes_path)
+
+        def done(rows):
+            # Files that need attention come first.
+            state["rows"] = sorted(rows, key=lambda row: row["how"] != "error" and row["disk"] is not None)
+            result = show_rows()
+            files = len({row["path"] for row in rows})
+            summary = (f"{files} files checked: {result.count('new')} new, {result.count('owned')} already in your "
+                       f"collection, {result.count('unknown')} not recognised")
+            for status, label in (("duplicate", "duplicates"), ("unreadable", "unreadable")):
+                if status in result:
+                    summary += f", {result.count(status)} {label}"
+            status_label.configure(text=summary + ". Nothing is copied yet.")
+
+        run_in_thread(lambda progress: scan_folder(library, source, hashes, progress), "Checking", done)
+
+    def browse():
+        chosen = filedialog.askdirectory(parent=window, title="Select the folder with your disks", mustexist=True)
+        if chosen:
+            source_var.set(str(Path(chosen)))
+            check()
+
+    def run_import():
+        state["busy"] = True
+        for widget in (source_entry, browse_button, close_button):
+            widget.configure(state="disabled")
+        update_buttons()
+        library, rows = state["library"], state["rows"]
+        unreadable_before = statuses(library, rows).count("unreadable")
+
+        def done(copied):
+            state["busy"] = False
+            state["copied"] += copied
+            state["library"] = new_library()  # the old one may not see the new files yet
+            for widget in (source_entry, browse_button, close_button):
+                widget.configure(state="normal")
+            failed = show_rows().count("unreadable") - unreadable_before
+            search()  # imported disks are no longer offered
+            summary = f"{copied} {'disk' if copied == 1 else 'disks'} imported."
+            if failed:
+                summary += f" {failed} files could not be read or copied."
+            status_label.configure(text=summary)
+
+        run_in_thread(lambda progress: import_rows(library, rows, progress), "Importing", done)
+
+    def search(*_args):
+        """List the disks not yet in the collection that match the search text (games, disk or team)."""
+        term = search_var.get().strip()
+        match_list.delete(0, "end")
+        state["matches"] = []
+        if len(term) >= 2:
+            owned, everything = state["library"].search(term)
+            have = {name for name, _games in owned}
+            for name, games in everything:
+                if name not in have:
+                    state["matches"].append(name)
+                    match_list.insert("end", f"{name}  -  {games}")
+        update_buttons()
+
+    def assign():
+        row = selected_row()
+        row["disk"], row["how"] = state["matches"][match_list.curselection()[0]], "you"
+        show_rows()
+
+    def save_list():
+        target = filedialog.asksaveasfilename(
+            parent=window, title="Save the unrecognised disks", defaultextension=".csv",
+            initialfile="unrecognised_disks.csv",
+        )
+        if target:
+            try:
+                save_unknown(target, unrecognised())
+            except OSError as error:
+                messagebox.showerror(title, f"Could not save the list:\n{error}", parent=window)
+
+    browse_button.configure(command=browse)
+    import_button.configure(command=run_import)
+    assign_button.configure(command=assign)
+    save_button.configure(command=save_list)
+    source_var.trace_add("write", reset)
+    source_entry.bind("<Return>", check)
+    search_var.trace_add("write", search)
+    table.bind("<<TreeviewSelect>>", lambda _event: update_buttons())
+    match_list.bind("<<ListboxSelect>>", lambda _event: update_buttons())
+    reset()
 
 
 def open_help(app):

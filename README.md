@@ -9,6 +9,7 @@ The app does not ship the disk images. You supply your own collection, and the a
 - **Browse by team**: the window has three panes: teams, the selected team's disks, and the selected disk. The teams are Automation, Pompey Pirates, Flame of Finland, Medway Boys, Superior, D-Bug and 279 others (Evil Force, The Replicants and many more). Only teams for which you have a folder and disks are listed.
 - **Disk details**: the right pane shows the disk's menu screenshot, its name, its games one per line and the **Start disk** button. The images are looked up by the `Screenshot` key of the disk in `CompDisks.json`, in `data/menu_screenshots` (not shipped; copy the screenshots there). Without a matching file a splash screen is shown. The screenshot is doubled in size on large windows.
 - **Search**: type in the box at the top to search game titles, disk names and team names. Matches replace the disk list, in two groups: *In your collection* and *Not in your collection* (the rest of the catalogue, shown in grey). The games that matched are listed first.
+- **Import**: add disks from any folder, even with different file names (see *Importing disks from a folder*).
 - **Start disk**: extracts the disk image if needed and starts Hatari as an Atari ST 1040 (1 MB of RAM) with Hatari's built-in EmuTOS (or your own TOS image, if selected in Settings). It runs fullscreen on a TV monitor, with the disk loaded in drive A.
 - **Settings**: choose the controller (keyboard or joystick), the joystick keys, and the floppies, Hatari, menu screenshots and TOS locations.
 
@@ -123,6 +124,25 @@ Open **Settings** from the main window (or **Options > Settings...**). Everythin
 | **Hatari** | The folder that holds Hatari (default `data/hatari`). On macOS and Linux Hatari is looked up here first (`hatari` or a `Hatari.app`), then in `PATH` and the usual install folders. `atari_keys` is optional; built-in defaults are used if it is missing. |
 | **Menu screenshots** | The folder that holds the menu screenshots (default `data/menu_screenshots`). |
 | **TOS** | *EmuTOS* (default, built into Hatari) or *My own TOS image*: pick a TOS ROM file. |
+
+## Importing disks from a folder
+
+Use **Options > Import Disks from Folder...** to add disks you found elsewhere, whatever they are called. Click **Browse...** and choose a folder (or type one and press Return). The app looks through it and its sub-folders for `.MSA`, `.ST` and `.ZIP` files and lists what it found. Nothing is copied yet.
+
+| Status | Meaning |
+| --- | --- |
+| **New (content)** | Recognised by its content (checksums in `disk_hashes.json`). |
+| **New (name)** | Recognised by its file name only, so worth a look. |
+| **New (by you)** | You assigned the disk yourself. |
+| **Already owned** | The disk is in your collection and is left alone. |
+| **Duplicate** | Another file in the list is already going to be that disk. |
+| **Not recognised** / **Unreadable** | Listed first. Nothing is copied for these. |
+
+To fix an unrecognised or wrongly matched file, select it, search for its disk and click **Assign**. Then click **Import** (the button shows how many disks it will copy): they are copied into the right team folders under names the app knows. Your original files are not changed, and nothing in your collection is overwritten.
+
+A different dump of a disk has a different content, so some may not be recognised. **Save list...** writes the unrecognised files and their checksums to a CSV file, which you can attach to a GitHub issue.
+
+To regenerate the checksums from a correctly named collection, run `python3 folder_import.py <floppies folder>`.
 
 ## Importing the SuperGAU collection
 
