@@ -9,7 +9,7 @@ The app does not ship the disk images. You supply your own collection, and the a
 - **Browse by team**: the window has three panes: teams, the selected team's disks, and the selected disk. The teams are Automation, Pompey Pirates, Flame of Finland, Medway Boys, Superior, D-Bug and 279 others (Evil Force, The Replicants and many more). Only teams for which you have a folder and disks are listed.
 - **Disk details**: the right pane shows the disk's menu screenshot, its name, its games one per line and the **Start disk** button. The images are looked up by the `Screenshot` key of the disk in `CompDisks.json`, in `data/menu_screenshots` (not shipped; copy the screenshots there). Without a matching file a splash screen is shown. The screenshot is doubled in size on large windows.
 - **Search**: type in the box at the top to search game titles, disk names and team names. Matches replace the disk list, in two groups: *In your collection* and *Not in your collection* (the rest of the catalogue, shown in grey). The games that matched are listed first.
-- **Import**: add disks from any folder, even with different file names (see *Importing disks from a folder*).
+- **Import**: add disks from any folder, even if their file names differ (see *Importing disks from a folder*).
 - **Start disk**: extracts the disk image if needed and starts Hatari as an Atari ST 1040 (1 MB of RAM) with Hatari's built-in EmuTOS (or your own TOS image, if selected in Settings). It runs fullscreen on a TV monitor, with the disk loaded in drive A.
 - **Settings**: choose the controller (keyboard or joystick), the joystick keys, and the floppies, Hatari, menu screenshots and TOS locations.
 
@@ -81,6 +81,8 @@ python comp_disks_player.py      # Windows (Command Prompt)
 
 ## Populating the folders
 
+The quickest way to add disks is [Import Disks from Folder](#importing-disks-from-a-folder). To arrange them by hand, follow this section.
+
 The `data` folder sits next to the app (on macOS, next to the `.app` bundle), and the app creates its sub-folders at start-up if they are missing. It finds your disks under `data/floppies`, in one sub-folder per team:
 
 ```
@@ -127,26 +129,30 @@ Open **Settings** from the main window (or **Options > Settings...**). Everythin
 
 ## Importing disks from a folder
 
-Use **Options > Import Disks from Folder...** to add disks you found elsewhere, whatever they are called. Click **Browse...** and choose a folder (or type one and press Return). The app looks through it and its sub-folders for `.MSA`, `.ST` and `.ZIP` files and lists what it found. Nothing is copied yet.
+If your disks have other names, or sit in a mixed folder, use **Options > Import Disks from Folder...**.
+
+1. Click **Browse...** and choose the folder, or type it and press Return. The app searches it and its sub-folders for `.MSA`, `.ST` and `.ZIP` files and lists them. Nothing is copied yet.
+2. Check the list. To fix a file that is unrecognised or matched wrongly, select it, search for the right disk and click **Assign**.
+3. Click **Import**. The button shows how many disks it will copy.
+
+The app copies the disks into their team folders under names it knows. It leaves your original files unchanged and never overwrites a disk you already have.
 
 | Status | Meaning |
 | --- | --- |
-| **New (content)** | Recognised by its content (checksums in `disk_hashes.json`). |
-| **New (name)** | Recognised by its file name only, so worth a look. |
-| **New (by you)** | You assigned the disk yourself. |
-| **Already owned** | The disk is in your collection and is left alone. |
-| **Duplicate** | Another file in the list is already going to be that disk. |
-| **Not recognised** / **Unreadable** | Listed first. Nothing is copied for these. |
+| New (content) | Recognised by its content, using the checksums in `disk_hashes.json`. |
+| New (name) | Recognised by its file name only, so check it. |
+| New (by you) | You assigned it. |
+| Already owned | Already in your collection. |
+| Duplicate | Another file in the list is going to be that disk. |
+| Not recognised, Unreadable | Listed first. These are not copied. |
 
-To fix an unrecognised or wrongly matched file, select it, search for its disk and click **Assign**. Then click **Import** (the button shows how many disks it will copy): they are copied into the right team folders under names the app knows. Your original files are not changed, and nothing in your collection is overwritten.
+Another dump of the same disk can have different content, so some disks may not be recognised. **Save list...** writes those files and their checksums to a CSV file that you can attach to a GitHub issue.
 
-A different dump of a disk has a different content, so some may not be recognised. **Save list...** writes the unrecognised files and their checksums to a CSV file, which you can attach to a GitHub issue.
-
-To regenerate the checksums from a correctly named collection, run `python3 folder_import.py <floppies folder>`.
+To rebuild the checksums from a correctly named collection, run `python3 folder_import.py <floppies folder>`.
 
 ## Importing the SuperGAU collection
 
-Use **Options > Import SuperGAU Collection from ISO...**, then browse for the *SuperGAU ARCHIVE-CD* ISO image. The app checks that it is the right ISO and shows how many games and demos it holds (this needs `pycdlib`, installed from `requirements.txt`). Choose games, demos or both and click **Import**: a progress bar shows the copy into your floppies folder (identical existing files are skipped), and the catalogue is saved as `data/SuperGAU.json`, which is merged with `CompDisks.json` at start-up. When the import completes, the window closes and the *SuperGAU Games* and *SuperGAU Demos* teams appear in the team list. `CompDisks.json` itself is not modified.
+Use **Options > Import SuperGAU Collection from ISO...**, then browse for the *SuperGAU ARCHIVE-CD* ISO image. The app checks that it is the right ISO and shows how many games and demos it holds (this needs `pycdlib`, installed from `requirements.txt`). Choose games, demos or both and click **Import**. A progress bar shows the copy into your floppies folder, skipping identical existing files. The catalogue is saved as `data/SuperGAU.json`, which is merged with `CompDisks.json` at start-up. When the import completes, the window closes and the *SuperGAU Games* and *SuperGAU Demos* teams appear in the team list. `CompDisks.json` itself is not modified.
 
 ## Building a standalone app
 
