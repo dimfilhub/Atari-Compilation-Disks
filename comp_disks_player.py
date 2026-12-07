@@ -388,21 +388,22 @@ class CompilationDisksPlayer(tk.Tk):
         `self.scraper` is None unless the user entered an account and the app has a developer login.
         """
         user, password = self.settings.load_screenscraper()
+        self.metadata_directory = settings_file_path().parent / "metadata"  # always writable, unlike a downloaded app's folder
         dev = screenscraper.dev_credentials(self.catalogue_path.parent)
         self.scraper_available = dev is not None
         self.scraper = screenscraper.ScreenScraper(
-            self.default_data_directory / "metadata", dev, user, password) if dev and user and password else None
+            self.metadata_directory, dev, user, password) if dev and user and password else None
         if self.selected_disk is not None:
             self._show_details(self.selected_disk)
 
     def run_in_background(self, work, done):
-        """Run `work()` on a thread and call `done(result, error)` on the Tk thread; error is a ScreenScraperError."""
+        """Run `work()` on a thread and call `done(result, error)` on the Tk thread; error is the exception it raised."""
         outcome = []
 
         def run():
             try:
                 outcome.append((work(), None))
-            except screenscraper.ScreenScraperError as error:
+            except Exception as error:  # a thread that dies silently would leave "Looking up..." on screen forever
                 outcome.append((None, error))
 
         def poll():

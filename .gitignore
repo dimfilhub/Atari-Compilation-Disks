@@ -9,4 +9,3 @@ venv/
 .idea/
 data/SuperGAU.json
 dev_credentials.json
-data/metadata/

@@ -221,9 +221,12 @@ class ScreenScraper:
                 details["image"] = self.save_image(title, image_url(game))
         except LookupError:
             details = {}
-        self.directory.mkdir(parents=True, exist_ok=True)
         saved = details or {"missing": True, "checked": self.clock()}
-        self.path(title).write_text(json.dumps(saved), encoding="utf-8")
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            self.path(title).write_text(json.dumps(saved), encoding="utf-8")
+        except OSError:
+            pass  # an unwritable cache only means the next click asks again
         return details
 
     def save_image(self, title, url):
@@ -234,7 +237,10 @@ class ScreenScraper:
             data = self.fetch(url)
         except (ScreenScraperError, LookupError):
             return ""  # the text is still worth keeping
-        self.directory.mkdir(parents=True, exist_ok=True)
         target = self.path(title, ".img")
-        target.write_bytes(data)
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        except OSError:
+            return ""
         return target.name

@@ -682,7 +682,7 @@ def open_settings(app):
     scraper_password = tk.StringVar(window, value=saved_password)
     scraper_note = tk.StringVar(window, value="" if app.scraper_available else "This build has no ScreenScraper access.")
     ttk.Label(scraper_frame, text="Enter your free ScreenScraper account to show game details when you click a game "
-              "(looked up once, then kept in data/metadata).", wraplength=420).grid(
+              "(looked up once, then kept on your computer).", wraplength=420).grid(
         row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
     ttk.Label(scraper_frame, text="Username").grid(row=2, column=0, sticky="w")
     ttk.Entry(scraper_frame, textvariable=scraper_user, width=24).grid(row=2, column=1, sticky="w", padx=5, pady=2)
@@ -696,7 +696,7 @@ def open_settings(app):
             scraper_note.set("Enter a username and password to test.")
             return
         client = screenscraper.ScreenScraper(
-            app.default_data_directory / "metadata", screenscraper.dev_credentials(app.catalogue_path.parent),
+            app.metadata_directory, screenscraper.dev_credentials(app.catalogue_path.parent),
             scraper_user.get().strip(), scraper_password.get())
         scraper_note.set("Checking...")
         app.run_in_background(
