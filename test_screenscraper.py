@@ -1,0 +1,56 @@
+"""Self-check for screenscraper (run: python test_screenscraper.py)."""
+import json
+import tempfile
+from pathlib import Path
+
+from screenscraper import QuotaError, ScreenScraper, ScreenScraperError, best_match, dev_credentials, normalise
+
+GAME = {
+    "id": "7", "noms": [{"region": "eu", "text": "Rick Dangerous"}],
+    "synopsis": [{"langue": "fr", "text": "Bonjour"}, {"langue": "en", "text": "Hello"}],
+    "dates": [{"region": "eu", "text": "1989-05-01"}], "genres": [{"noms": [{"langue": "en", "text": "Platform"}]}],
+    "developpeur": {"text": "Core Design"}, "editeur": {"text": "Firebird"}, "joueurs": {"text": "1"}, "note": {"text": "14"},
+    "medias": [{"type": "box-2D", "region": "eu", "url": "https://x/box?devid=SECRET"},
+               {"type": "ss", "region": "wor", "url": "https://x/ss?devid=SECRET"}],
+}
+calls = []
+
+
+def fake(url):
+    calls.append(url)
+    if "jeuRecherche" in url:
+        return json.dumps({"response": {"jeux": [{"id": "9", "noms": [{"text": "Rick Dangerous 2"}]}, GAME]}}).encode()
+    if "jeuInfos" in url:
+        return json.dumps({"response": {"jeu": GAME}}).encode()
+    if "ssuserInfos" in url:
+        return json.dumps({"response": {"ssuser": {"id": "me", "requeststoday": "3", "maxrequestsperday": "20000"}}}).encode()
+    return b"PICTURE"
+
+
+assert normalise("The Rick-Dangerous!") == "rick dangerous"
+assert best_match("RICK DANGEROUS", [GAME]) is GAME and best_match("Elite", [GAME]) is None
+with tempfile.TemporaryDirectory() as tmp:
+    scraper = ScreenScraper(tmp, ("dev", "pw"), fetch=fake, pause=0)
+    details = scraper.lookup("Rick Dangerous")
+    assert (details["title"], details["year"], details["genre"], details["synopsis"]) == ("Rick Dangerous", "1989", "Platform", "Hello")
+    assert (Path(tmp) / details["image"]).read_bytes() == b"PICTURE" and "SECRET" not in "".join(p.read_text() for p in Path(tmp).glob("*.json"))
+    count = len(calls)
+    assert scraper.lookup("rick dangerous") == details and len(calls) == count  # served from the cache
+    assert scraper.check_login().startswith("Signed in as me")
+
+    def nothing(url):
+        raise LookupError("not found")
+    missing = ScreenScraper(tmp, ("dev", "pw"), fetch=nothing, pause=0)
+    assert missing.lookup("Zzz Unknown") == {} and missing.cached("Zzz Unknown") == {}  # a miss is remembered
+
+    def limited(url):
+        raise QuotaError("limit")
+    try:
+        ScreenScraper(tmp, ("dev", "pw"), fetch=limited, pause=0).lookup("Other Game")
+        raise SystemExit("quota error expected")
+    except ScreenScraperError:
+        assert ScreenScraper(tmp, ("dev", "pw")).cached("Other Game") is None  # nothing cached on failure
+    assert dev_credentials(tmp) is None
+    (Path(tmp) / "dev_credentials.json").write_text('{"devid": "a", "devpassword": "b"}')
+    assert dev_credentials(tmp) == ("a", "b")
+print("ok")

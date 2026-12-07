@@ -6,6 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+import screenscraper
 import theme
 from disk_library import DiskLibrary
 from folder_import import import_rows, load_hashes, save_unknown, scan_folder, statuses
@@ -674,6 +675,42 @@ def open_settings(app):
         command=lambda: [var.set(DEFAULT_JOYSTICK_KEYS[a]) for a, var in key_vars.items()],
     ).grid(row=len(JOYSTICK_ACTIONS), column=0, columnspan=3, sticky="e", pady=(5, 0))
 
+    scraper_frame = ttk.LabelFrame(window, text="Game details (ScreenScraper)", padding=10)
+    scraper_frame.pack(fill="x", padx=10, pady=(0, 10), before=folder_frame)
+    saved_user, saved_password = app.settings.load_screenscraper()
+    scraper_user = tk.StringVar(window, value=saved_user)
+    scraper_password = tk.StringVar(window, value=saved_password)
+    scraper_note = tk.StringVar(window, value="" if app.scraper_available else "This build has no ScreenScraper access.")
+    ttk.Label(scraper_frame, text="Enter your free ScreenScraper account to show game details when you click a game "
+              "(looked up once, then kept in data/metadata).", wraplength=420).grid(
+        row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
+    ttk.Label(scraper_frame, text="Username").grid(row=2, column=0, sticky="w")
+    ttk.Entry(scraper_frame, textvariable=scraper_user, width=24).grid(row=2, column=1, sticky="w", padx=5, pady=2)
+    ttk.Label(scraper_frame, text="Password").grid(row=3, column=0, sticky="w")
+    ttk.Entry(scraper_frame, textvariable=scraper_password, width=24, show="*").grid(
+        row=3, column=1, sticky="w", padx=5, pady=2)
+
+    def test_login():
+        """Ask ScreenScraper whether the entered account works and show its quota."""
+        if not (scraper_user.get().strip() and scraper_password.get()):
+            scraper_note.set("Enter a username and password to test.")
+            return
+        client = screenscraper.ScreenScraper(
+            app.default_data_directory / "metadata", screenscraper.dev_credentials(app.catalogue_path.parent),
+            scraper_user.get().strip(), scraper_password.get())
+        scraper_note.set("Checking...")
+        app.run_in_background(
+            client.check_login,
+            lambda result, error: scraper_note.set(str(error or result)) if window.winfo_exists() else None)
+
+    test_button = ttk.Button(scraper_frame, text="Test login", command=test_login,
+                             state="normal" if app.scraper_available else "disabled")
+    test_button.grid(row=2, column=2, rowspan=2, padx=(5, 0))
+    ttk.Label(scraper_frame, textvariable=scraper_note, wraplength=420).grid(
+        row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+    ttk.Label(scraper_frame, text="The password is saved as plain text in your settings file.",
+              foreground=theme.MUTED).grid(row=5, column=0, columnspan=3, sticky="w")
+
     buttons = ttk.Frame(window)
     buttons.pack(fill="x", padx=10, pady=(0, 10))
     ttk.Button(buttons, text="Cancel", command=window.destroy).pack(side="right")
@@ -716,6 +753,8 @@ def open_settings(app):
             app._use_folders(new_folders)
             app._reload_disks()
             app.settings.save_keys(app.joystick_keys)
+            app.settings.save_screenscraper(scraper_user.get().strip(), scraper_password.get())
+            app.configure_scraper()
             app.settings.save(
                 app.controller_choice.get(), app.custom_folders,
             )

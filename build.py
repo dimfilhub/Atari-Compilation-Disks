@@ -1,4 +1,6 @@
 """Build a standalone executable for the current OS with PyInstaller (run: python build.py)."""
+import json
+import os
 import plistlib
 import re
 import shutil
@@ -8,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import PyInstaller.__main__
+import screenscraper
 
 def make_icon(image, stem):
     """An .icns (macOS) or .ico (Windows) made from `image`; None elsewhere or on failure."""
@@ -49,6 +52,15 @@ args = [
     "--add-data", f"no_screenshot.png{separator}.",
     "--add-data", f"images/icon.png{separator}images",
 ]
+# ScreenScraper developer login: written from the build environment, never kept in the repository.
+credentials = Path(screenscraper.CREDENTIALS_NAME)
+if os.environ.get("SCREENSCRAPER_DEVID") and os.environ.get("SCREENSCRAPER_DEVPASSWORD"):
+    credentials.write_text(json.dumps({"devid": os.environ["SCREENSCRAPER_DEVID"],
+                                       "devpassword": os.environ["SCREENSCRAPER_DEVPASSWORD"]}), encoding="utf-8")
+if credentials.exists():
+    args += ["--add-data", f"{credentials}{separator}."]
+else:
+    print("No ScreenScraper login found: this build will not offer game details.")
 # App icon: .ico on Windows, .icns on macOS (Linux binaries cannot embed one).
 Path("build").mkdir(exist_ok=True)
 icon = make_icon(Path("images/icon.png"), Path("build/app_icon"))

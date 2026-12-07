@@ -48,6 +48,10 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Build
+        env:
+          # Repository secrets holding the ScreenScraper developer login; builds still work without them.
+          SCREENSCRAPER_DEVID: ${{ secrets.SCREENSCRAPER_DEVID }}
+          SCREENSCRAPER_DEVPASSWORD: ${{ secrets.SCREENSCRAPER_DEVPASSWORD }}
         run: python build.py
 
       - name: Package (Windows)

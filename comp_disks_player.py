@@ -2,6 +2,7 @@
 
 import re
 import sys
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -14,6 +15,7 @@ from folder_import import HASHES_NAME
 from update_check import UpdateChecker
 from supergau_iso import CATALOGUE_NAME, pretty
 from hatari_defaults import DEFAULT_HATARI_CONFIG
+import screenscraper
 from settings_store import (
     APP_NAME, APP_VERSION, DEFAULT_JOYSTICK_KEYS, FOLDER_NAMES, SettingsStore, settings_file_path,
 )
@@ -118,6 +120,8 @@ class CompilationDisksPlayer(tk.Tk):
         self.selected_disk = None
         self._load_settings()
         self._use_folders(self._configured_folders())
+        self.configure_scraper()
+        self.game_request = 0  # tells a late ScreenScraper answer that the user has moved on
 
         self.fonts = theme.fonts(self)
         theme.apply(self, self.fonts)
@@ -283,6 +287,17 @@ class CompilationDisksPlayer(tk.Tk):
             panel, background=theme.PAPER, foreground=theme.INK, font=self.fonts["body"], wrap="word",
             borderwidth=0, highlightthickness=0, padx=10, height=1, width=1, spacing1=2, state="disabled",
         )
+        text = self.games_text
+        text.tag_configure("game", underline=False)
+        text.tag_configure("back", foreground=theme.GREEN, underline=True)
+        text.tag_configure("name", font=self.fonts["strong"])
+        text.tag_configure("credit", foreground=theme.MUTED)
+        text.tag_bind("game", "<Button-1>", lambda event: self._show_game(self._game_at(event)))
+        text.tag_bind("game", "<Enter>", lambda _event: text.configure(cursor="hand2"))
+        text.tag_bind("game", "<Leave>", lambda _event: text.configure(cursor=""))
+        text.tag_bind("back", "<Button-1>", lambda _event: self._show_details(self.selected_disk))
+        text.tag_bind("back", "<Enter>", lambda _event: text.configure(cursor="hand2"))
+        text.tag_bind("back", "<Leave>", lambda _event: text.configure(cursor=""))
         scrollbar = ttk.Scrollbar(panel, orient=tk.VERTICAL, command=self.games_text.yview)
         self.games_text.configure(yscrollcommand=scrollbar.set)
         self.games_text.grid(row=2, column=0, sticky="nsew")
@@ -366,6 +381,38 @@ class CompilationDisksPlayer(tk.Tk):
         self.controller_choice.set(controller)
         self.custom_folders = folders
         self.joystick_keys = self.settings.load_keys()
+
+    def configure_scraper(self):
+        """(Re)create the ScreenScraper client from the saved account.
+
+        `self.scraper` is None unless the user entered an account and the app has a developer login.
+        """
+        user, password = self.settings.load_screenscraper()
+        dev = screenscraper.dev_credentials(self.catalogue_path.parent)
+        self.scraper_available = dev is not None
+        self.scraper = screenscraper.ScreenScraper(
+            self.default_data_directory / "metadata", dev, user, password) if dev and user and password else None
+        if self.selected_disk is not None:
+            self._show_details(self.selected_disk)
+
+    def run_in_background(self, work, done):
+        """Run `work()` on a thread and call `done(result, error)` on the Tk thread; error is a ScreenScraperError."""
+        outcome = []
+
+        def run():
+            try:
+                outcome.append((work(), None))
+            except screenscraper.ScreenScraperError as error:
+                outcome.append((None, error))
+
+        def poll():
+            if outcome:
+                done(*outcome[0])
+            else:
+                self.after(100, poll)
+
+        threading.Thread(target=run, daemon=True).start()
+        poll()
 
     def _configured_folders(self):
         """Return the folder for each setting, falling back to the defaults under `data`.
@@ -488,6 +535,7 @@ class CompilationDisksPlayer(tk.Tk):
     def _show_details(self, disk_name):
         """Show the menu screen, name and games of `disk_name`; the splash screen when it is None."""
         self.selected_disk = disk_name
+        self.game_request += 1
         details = self.library.catalogue.get(disk_name) if disk_name else None
         owned = disk_name in self.available
         self._show_screenshot(details)
@@ -495,7 +543,8 @@ class CompilationDisksPlayer(tk.Tk):
         self.games_text.configure(state="normal")
         self.games_text.delete("1.0", "end")
         if details:
-            self.games_text.insert("end", "\n".join(game_titles(details["Games"])))
+            for number, title in enumerate(game_titles(details["Games"])):
+                self.games_text.insert("end", ("\n" if number else "") + title, ("game",) if self.scraper else ())
         else:
             self.games_text.insert("end", "Choose a disk to see its games.")
         self.games_text.configure(state="disabled")
@@ -504,10 +553,61 @@ class CompilationDisksPlayer(tk.Tk):
             state="normal" if details and owned else "disabled",
         )
 
+    def _game_at(self, event):
+        """The game title on the line under the mouse in the games list."""
+        return self.games_text.get(f"@{event.x},{event.y} linestart", f"@{event.x},{event.y} lineend")
+
+    def _show_game(self, title):
+        """Show what ScreenScraper knows about `title`, fetching it in the background the first time."""
+        self.game_request += 1
+        token = self.game_request
+        known = self.scraper.cached(title)
+        if known is not None:
+            self._render_game(title, known)
+            return
+        self._render_game(title, None, "Looking up on ScreenScraper...")
+
+        def done(details, error):
+            if token == self.game_request:  # the user may have moved on meanwhile
+                self._render_game(title, details, str(error) if error else None)
+
+        self.run_in_background(lambda: self.scraper.lookup(title), done)
+
+    def _render_game(self, title, details, message=None):
+        """Replace the games list with the details of one game (or `message`), keeping a link back."""
+        text = self.games_text
+        text.configure(state="normal")
+        text.delete("1.0", "end")
+        text.insert("end", "\u2039 Back to games\n\n", ("back",))
+        text.insert("end", (details or {}).get("title") or title, ("name",))
+        if details:
+            facts = [details.get("year"), details.get("genre")]
+            people = [f"{label}: {details[key]}" for label, key in (("Developer", "developer"), ("Publisher", "publisher"))
+                      if details.get(key)]
+            extras = [f"Players: {details['players']}" if details.get("players") else "",
+                      f"Rating: {details['rating']}/20" if details.get("rating") else ""]
+            for line in (" \u00b7 ".join(filter(None, facts)), "\n".join(people), " \u00b7 ".join(filter(None, extras)),
+                         details.get("synopsis")):
+                if line:
+                    text.insert("end", "\n" + line)
+            text.insert("end", "\n\nData from ScreenScraper", ("credit",))
+            picture = self._load_image(self.scraper.directory / details["image"], self._preview_size()) \
+                if details.get("image") else None
+            if picture:
+                self.preview_image = picture
+                self.preview_label.configure(image=picture)
+        text.insert("end", "\n" + (message or ("" if details else "No details found on ScreenScraper.")))
+        text.configure(state="disabled")
+        text.yview_moveto(0)
+
+    def _preview_size(self):
+        """The preview area in pixels, doubled on large displays."""
+        return PREVIEW_SIZE[0] * self.preview_scale, PREVIEW_SIZE[1] * self.preview_scale
+
     def _show_screenshot(self, details):
         """Show the disk's menu screenshot, or the splash screen if there is none."""
         filename = details.get("Screenshot") if details else None
-        size = (PREVIEW_SIZE[0] * self.preview_scale, PREVIEW_SIZE[1] * self.preview_scale)
+        size = self._preview_size()
         self.preview_image = self._load_image(self.screenshots_directory / filename, size) if filename else None
         if self.preview_image is None:
             self.preview_image = self._load_image(self.logo_path, size)

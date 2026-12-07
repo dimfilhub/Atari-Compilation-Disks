@@ -78,6 +78,15 @@ class SettingsStore:
         with self.path.open("w", encoding="utf-8") as settings:
             self.config.write(settings)
 
+    def load_screenscraper(self):
+        """Return `(user, password)` of the ScreenScraper account; game details are on when both are set."""
+        section = self.config["screenscraper"] if self.config.has_section("screenscraper") else {}
+        return section.get("user", ""), section.get("password", "")
+
+    def save_screenscraper(self, user, password):
+        """Stage the ScreenScraper account (stored as plain text); call `save` afterwards to write the file."""
+        self.config["screenscraper"] = {"user": user, "password": password}
+
     def save_keys(self, keys):
         """Stage `keys` for saving; only keys that differ from the defaults are stored.
 
