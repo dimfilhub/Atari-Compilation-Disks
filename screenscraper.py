@@ -24,7 +24,7 @@ SOFTNAME = "AtariCompDisksPlayer"
 ATARI_ST_ID = 42  # systemesListe.php
 CREDENTIALS_NAME = "dev_credentials.json"
 MIN_MATCH = 0.85  # how alike two titles must be to count as the same game
-MATCHING_VERSION = 2  # raise it when matching improves, so remembered misses are searched again
+MATCHING_VERSION = 3  # raise it when matching improves, so remembered misses are searched again
 RETRY_MISSING_AFTER = 30 * 86400  # seconds before a "not found" title is searched again
 PAUSE = 1.2  # seconds between requests, to stay inside the per-minute quota
 TIMEOUT = 15
@@ -75,10 +75,30 @@ def http_get(url):
         raise ScreenScraperError("Could not reach ScreenScraper.") from error
 
 
+# Roman numerals that are unlikely to be anything else; I, V and X are left alone ("I, Ludicrous", "Pang X").
+ROMAN = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8", "ix": "9"}
+ARABIC = {number: roman.upper() for roman, number in ROMAN.items()}
+
+
 def normalise(title):
-    """A title reduced to lower-case letters and digits, so punctuation and a leading "The" do not matter."""
+    """A title reduced to lower-case letters and digits, so punctuation, a leading "The" and "II" or "2" do not matter."""
     text = re.sub(r"[^a-z0-9]+", " ", re.sub(r"['\u2019]", "", title.casefold())).strip()
-    return re.sub(r"^the ", "", text)
+    return " ".join(ROMAN.get(word, word) for word in re.sub(r"^the ", "", text).split())
+
+
+def clean_title(title):
+    """The game's own title: without a leading "DOCS:-" / "DOCS FOR" and a trailing "(B)" disk marker."""
+    text = re.sub(r"\s*\([^)]*\)$", "", re.sub(r"^docs\s*(for\b|:-?|-)\s*", "", title.strip(), flags=re.I)).strip()
+    return text or title
+
+
+def swap_numerals(title):
+    """The title with Roman numerals written as digits, or digits as Roman numerals; None if it has neither."""
+    words = title.split()
+    for table in (ROMAN, ARABIC):
+        if any(word.casefold() in table for word in words):
+            return " ".join(table.get(word.casefold(), word) for word in words)
+    return None
 
 
 def closeness(title, game):
@@ -254,8 +274,9 @@ class ScreenScraper:
         The search only matches whole words ("Eagles" does not find "Eagle's", "Pacmania" not "Pac-Mania"), so
         after a miss the app tries a shortened title, then borrows the spellings other systems use for the game.
         """
+        title = clean_title(title)
         words = title.split()
-        queries = [title] + ([" ".join(words[:-1]).rstrip("sS")] if len(words) > 2 else [])
+        queries = [title] + [query for query in (swap_numerals(title), " ".join(words[:-1]).rstrip("sS") if len(words) > 2 else None) if query]
         for query in queries:
             game = best_match(title, self.search(query, ATARI_ST_ID))
             if game:
