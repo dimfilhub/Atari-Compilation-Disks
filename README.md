@@ -204,6 +204,8 @@ Have fun...!!!
 
 ## Game details from ScreenScraper
 
-Releases come with access to [ScreenScraper](https://www.screenscraper.fr). Enter your own (free) ScreenScraper account under **Settings > Game details**, then click a game title in the games list to see its year, genre, developer, publisher, players, rating, synopsis and a picture. Each game is looked up once and kept in a `metadata` folder next to your settings file, so it works offline afterwards. Game details stay off until you enter an account (**Test login** checks it), which also gives you your own daily lookup quota. The password is stored as plain text in your settings file. Game data and pictures belong to ScreenScraper and its contributors.
+Release builds can fetch game details from [ScreenScraper](https://www.screenscraper.fr). Enter your free ScreenScraper account under **Settings > Game details** (**Test login** checks it) and the titles in the games list become clickable. A click shows the game's year, genre, developer, publisher, players, rating, synopsis and a picture. Without an account the feature stays off, and your account gives you your own daily quota.
+
+Each game is looked up once and saved in a `metadata` folder next to your settings file, so it works offline afterwards. Your password is saved as plain text in the settings file. Game data and pictures belong to ScreenScraper and its contributors.
 
 To build with access yourself, set `SCREENSCRAPER_DEVID` and `SCREENSCRAPER_DEVPASSWORD` (repository secrets on GitHub) before running `build.py`.
