@@ -24,6 +24,7 @@ SOFTNAME = "AtariCompDisksPlayer"
 ATARI_ST_ID = 42  # systemesListe.php
 CREDENTIALS_NAME = "dev_credentials.json"
 MIN_MATCH = 0.85  # how alike two titles must be to count as the same game
+MATCHING_VERSION = 2  # raise it when matching improves, so remembered misses are searched again
 RETRY_MISSING_AFTER = 30 * 86400  # seconds before a "not found" title is searched again
 PAUSE = 1.2  # seconds between requests, to stay inside the per-minute quota
 TIMEOUT = 15
@@ -76,26 +77,37 @@ def http_get(url):
 
 def normalise(title):
     """A title reduced to lower-case letters and digits, so punctuation and a leading "The" do not matter."""
-    text = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
+    text = re.sub(r"[^a-z0-9]+", " ", re.sub(r"['\u2019]", "", title.casefold())).strip()
     return re.sub(r"^the ", "", text)
 
 
-def best_match(title, candidates):
-    """The candidate game (API dict) whose names are most like `title`, or None if none is close enough."""
+def closeness(title, game):
+    """How alike `title` and the most similar name of an API game are, from 0 to 1."""
     wanted = normalise(title)
-    best, best_score = None, MIN_MATCH
-    for game in candidates:
-        for name in game_names(game):
-            score = SequenceMatcher(None, wanted, normalise(name)).ratio()
-            if score >= best_score:
-                best, best_score = game, score
+    best = 0.0
+    for name in game_names(game):
+        other = normalise(name)
+        same = wanted.replace(" ", "") == other.replace(" ", "")  # "Pacmania" is "Pac-Mania"; "Elite" is not "Elite 2"
+        best = max(best, 1.0 if same else SequenceMatcher(None, wanted, other).ratio())
     return best
+
+
+def close_matches(title, candidates):
+    """The candidate games (API dicts) close enough to `title` to be the same game."""
+    return [game for game in candidates if closeness(title, game) >= MIN_MATCH]
+
+
+def best_match(title, candidates):
+    """The candidate game most like `title`, or None if none is close enough."""
+    return max(close_matches(title, candidates), key=lambda game: closeness(title, game), default=None)
 
 
 def game_names(game):
     """Every title the API lists for a game."""
     names = game.get("noms")
-    return [entry["text"] for entry in names if isinstance(entry, dict) and entry.get("text")] if isinstance(names, list) else []
+    full = [entry["text"] for entry in names if isinstance(entry, dict) and entry.get("text")] if isinstance(names, list) else []
+    # "1943 - The Battle of Midway" is also known as plain "1943" on a compilation menu
+    return full + [re.split(r"\s+[-:]\s+|:\s+", name, maxsplit=1)[0] for name in full]
 
 
 def pick(entries, key="text", preferred=LANGUAGES, field="langue"):
@@ -199,8 +211,8 @@ class ScreenScraper:
             return None
         if not isinstance(data, dict):
             return None
-        if data.get("missing"):
-            return {} if self.clock() - data.get("checked", 0) < RETRY_MISSING_AFTER else None
+        if data.get("missing"):  # misses saved by an older matching are tried again
+            return {} if data.get("version") == MATCHING_VERSION and self.clock() - data.get("checked", 0) < RETRY_MISSING_AFTER else None
         return data
 
     def lookup(self, title):
@@ -213,21 +225,49 @@ class ScreenScraper:
             return known
         details = {}
         try:
-            found = self.request("jeuRecherche.php", systemeid=ATARI_ST_ID, recherche=title)["jeux"]
-            game = best_match(title, [entry for entry in found if isinstance(entry, dict)])
+            game = self.find_game(title)
             if game and game.get("id"):
                 game = self.request("jeuInfos.php", gameid=game["id"])["jeu"]
                 details = summarise(game)
                 details["image"] = self.save_image(title, image_url(game))
         except LookupError:
             details = {}
-        saved = details or {"missing": True, "checked": self.clock()}
+        saved = details or {"missing": True, "checked": self.clock(), "version": MATCHING_VERSION}
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
             self.path(title).write_text(json.dumps(saved), encoding="utf-8")
         except OSError:
             pass  # an unwritable cache only means the next click asks again
         return details
+
+    def search(self, query, system):
+        """The games ScreenScraper finds for `query` on one system (or on any, when `system` is None)."""
+        try:
+            found = self.request("jeuRecherche.php", recherche=query, **({"systemeid": system} if system else {})).get("jeux")
+        except LookupError:
+            return []
+        return [entry for entry in found or [] if isinstance(entry, dict) and entry.get("id")]
+
+    def find_game(self, title):
+        """The Atari ST game for `title`, or a same-named game from another system, or None.
+
+        The search only matches whole words ("Eagles" does not find "Eagle's", "Pacmania" not "Pac-Mania"), so
+        after a miss the app tries a shortened title, then borrows the spellings other systems use for the game.
+        """
+        words = title.split()
+        queries = [title] + ([" ".join(words[:-1]).rstrip("sS")] if len(words) > 2 else [])
+        for query in queries:
+            game = best_match(title, self.search(query, ATARI_ST_ID))
+            if game:
+                return game
+        elsewhere = close_matches(title, self.search(title, None))
+        tried = {normalise(query) for query in queries}
+        spellings = [name for game in elsewhere for name in game_names(game) if normalise(name) not in tried]
+        for name in list(dict.fromkeys(spellings))[:2]:
+            game = best_match(title, self.search(name, ATARI_ST_ID))
+            if game:
+                return game
+        return max(elsewhere, key=lambda game: closeness(title, game), default=None)
 
     def save_image(self, title, url):
         """Download the picture at `url` next to the cache entry and return its file name ("" if none)."""
