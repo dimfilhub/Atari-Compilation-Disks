@@ -206,6 +206,8 @@ The code is released under the [MIT License](LICENSE). The Atari TOS ROM and the
 
 Have fun...!!!
 
+If Atari ST Compilation Disks Player is useful to you, you can support its development on [Ko-fi](https://ko-fi.com/dimfil).
+
 ## Game details from ScreenScraper
 
 Release builds can fetch game details from [ScreenScraper](https://www.screenscraper.fr). Enter your free ScreenScraper account under **Settings > Game details** (**Test login** checks it) and the titles in the games list become clickable. A click shows the game's year, genre, developer, publisher, players, rating, synopsis and a picture. Without an account the feature stays off, and your account gives you your own daily quota.
